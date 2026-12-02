@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordmeld — blend two words into one</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">WORD<span>MELD</span></div>
+    <div class="hud" id="hud" hidden>
+      <div class="hud-item">Score <b id="hud-score">0</b></div>
+      <div class="hud-item">Streak <b id="hud-streak">0</b></div>
+      <div class="hud-item">Blend <b id="hud-round">1/10</b></div>
+      <div class="hud-item">Hints <b id="hud-hints">3</b></div>
+      <button id="mute-btn" class="mini-btn" type="button" title="Sound on/off">Sound: on</button>
+    </div>
+  </header>
+  <div id="timer-wrap" hidden>
+    <div id="timer-bar"></div>
+    <span id="timer-text">30s</span>
+  </div>
+  <main id="screen"></main>
+  <footer id="foot">Two words walk in. One word walks out. · No install, no network — just words.</footer>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
