@@ -1,247 +1,157 @@
-// Wordmeld rendering: every screen the player sees, built as plain DOM.
-// Screens: how-to-play, the blend in progress, the per-blend feedback, the end of game.
-import { gradeFor, solvedCount, SECONDS_PER_BLEND } from "./game.js";
+// Letterforge — everything the player sees. One job: turn the game state
+// into DOM. It never scores, never ticks the clock, never validates a word.
+// Screens: start (how to play), play (the forge), roundEnd, gameEnd.
+import { CONFIG, INGOTS } from './config.js';
+import { hiddenCount } from './words.js';
 
-const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
-
-function el(tag, cls, text) {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
+// Every element the renderer touches, collected once at boot.
+export function collectElements() {
+  const byId = (id) => document.getElementById(id);
+  return {
+    app: byId('app'),
+    start: byId('screen-start'),
+    play: byId('screen-play'),
+    roundEnd: byId('screen-roundend'),
+    gameEnd: byId('screen-gameend'),
+    help: byId('help-overlay'),
+    roundBadge: byId('round-badge'),
+    scoreNow: byId('score-now'),
+    scoreTotal: byId('score-total'),
+    timerBar: byId('timer-bar'),
+    timerText: byId('timer-text'),
+    heatFill: byId('heat-fill'),
+    heatText: byId('heat-text'),
+    ingotWord: byId('ingot-word'),
+    ingotBlurb: byId('ingot-blurb'),
+    tiles: byId('tiles'),
+    current: byId('current-word'),
+    currentHint: byId('current-hint'),
+    feedback: byId('feedback'),
+    forgeBtn: byId('btn-forge'),
+    clearBtn: byId('btn-clear'),
+    shuffleBtn: byId('btn-shuffle'),
+    hintBtn: byId('btn-hint'),
+    soundBtn: byId('btn-sound'),
+    helpBtn: byId('btn-help'),
+    startBtn: byId('btn-start'),
+    nextBtn: byId('btn-next'),
+    againBtn: byId('btn-again'),
+    closeHelpBtn: byId('btn-close-help'),
+    foundList: byId('found-list'),
+    foundCount: byId('found-count'),
+    roundTitle: byId('roundend-title'),
+    roundScore: byId('roundend-score'),
+    roundWords: byId('roundend-words'),
+    roundBest: byId('roundend-best'),
+    finalGrade: byId('final-grade'),
+    finalTitle: byId('final-title'),
+    finalScore: byId('final-score'),
+    finalStats: byId('final-stats'),
+    banner: byId('banner'),
+  };
 }
 
-function clear(screen) {
-  while (screen.firstChild) screen.removeChild(screen.firstChild);
+function tileHtml(letter, used, index) {
+  return `<button class="tile${used ? ' used' : ''}" data-tile="${index}" aria-label="letter ${letter}">${letter}</button>`;
 }
 
-export function renderHowTo(screen, onStart) {
-  clear(screen);
-  const panel = el("div", "panel");
-  const title = el("h1", null, "Blend two words into one.");
-  const tag = el("p", "tagline");
-  tag.innerHTML =
-    "Every answer is a <b>portmanteau</b> — two words melted together. " +
-    "Your job: melt them back.";
-  const rules = el("ol", "rule-list");
-  const steps = [
-    "Read the two parent words and the clue for what their blend means.",
-    "Type the blend, letter by letter. A right letter locks in green; a wrong one just shakes — no penalty.",
-    "Beat the 30-second timer. Streaks and fast solves pay bonus points. 10 blends per game.",
-  ];
-  steps.forEach((text, i) => {
-    const li = el("li");
-    const num = el("span", "num", String(i + 1));
-    li.append(num, document.createTextNode(text));
-    rules.append(li);
-  });
-  const example = el("div", "example");
-  example.append(el("div", "ex-title", "WORKED EXAMPLE"));
-  const words = el("div", "ex-words");
-  const a = el("span", "a", "BREAKFAST");
-  const plus = document.createTextNode(" + ");
-  const b = el("span", "b", "LUNCH");
-  const eq = el("span", "eq", " = BRUNCH");
-  words.append(a, plus, b, eq);
-  example.append(words);
-  example.append(
-    el("div", "ex-note", "“A late-morning meal.” BR takes the start, UNCH takes the end."),
-  );
-  const btn = el("button", "big-btn", "Start blending");
-  btn.type = "button";
-  btn.addEventListener("click", onStart);
-  const note = el("p", "small-note", "Keyboard or mouse — type letters, or tap them below the tiles.");
-  panel.append(title, tag, rules, example, btn, note);
-  screen.append(panel);
-  btn.focus();
+function currentHtml(letter, index) {
+  return `<span class="current-letter" data-current="${index}">${letter}</span>`;
 }
 
-function buildTiles(cur) {
-  const wrap = el("div", "tiles");
-  cur.filled.forEach((letter, i) => {
-    const tile = el("div", "tile" + (i === 0 ? " given" : "") + (letter ? " filled" : ""));
-    tile.textContent = letter ? letter.toUpperCase() : "";
-    tile.dataset.pos = String(i);
-    wrap.append(tile);
-  });
-  return wrap;
-}
+// The play screen, rebuilt from state on every change: the metal cools, the
+// word grows, the found list fills — all of it is cheap to redraw whole.
+export function renderPlay(els, s) {
+  const ingot = INGOTS[s.roundIndex];
+  els.roundBadge.textContent = `INGOT ${s.roundIndex + 1} / ${CONFIG.roundsPerGame}`;
+  els.scoreNow.textContent = s.score;
+  els.scoreTotal.textContent = s.totalScore + s.score;
+  els.ingotWord.textContent = ingot.word;
+  els.ingotBlurb.textContent = ingot.blurb;
 
-export function renderPlay(screen, state, handlers) {
-  clear(screen);
-  const cur = state.current;
-  const blend = cur.blend;
-  const panel = el("div", "panel");
+  const frac = Math.max(0, s.timeLeft / CONFIG.secondsPerRound);
+  els.timerBar.style.width = `${frac * 100}%`;
+  els.timerBar.classList.toggle('low', s.timeLeft <= 10);
+  els.timerText.textContent = `${Math.ceil(s.timeLeft)}s — the metal cools`;
 
-  const parents = el("div", "parents");
-  const cardA = el("div", "parent-card a");
-  cardA.append(el("div", "label", "WORD 1"), el("div", "word", blend.a.toUpperCase()), el("div", "gloss", blend.aGloss));
-  const cardB = el("div", "parent-card b");
-  cardB.append(el("div", "label", "WORD 2"), el("div", "word", blend.b.toUpperCase()), el("div", "gloss", blend.bGloss));
-  parents.append(cardA, el("div", "plus", "+"), cardB);
+  const heat = s.heat;
+  els.heatFill.style.width = `${Math.min(100, ((heat - 1) / (CONFIG.comboCap - 1)) * 100)}%`;
+  els.heatText.textContent = s.combo > 1 ? `HEAT x${heat.toFixed(1)} — ${s.combo} in a row!` : 'HEAT x1.0 — forge a word to stoke it';
 
-  const clue = el("p", "clue");
-  clue.innerHTML = `Their blend means: <span class="def">“${blend.def}”</span>`;
-  const tiles = buildTiles(cur);
-  const hint = el("div", "tile-hint", `First letter given · ${blend.word.length} letters · type or tap`);
+  els.tiles.innerHTML = s.tiles.map((t, i) => tileHtml(t.letter, t.used, i)).join('');
+  els.current.innerHTML =
+    s.current.length > 0
+      ? s.current.map((c, i) => currentHtml(c.letter, i)).join('')
+      : '<span class="current-empty">type or tap letters, then ENTER to forge</span>';
+  els.currentHint.textContent =
+    s.current.length >= CONFIG.minWordLength
+      ? `${s.current.length} letters — press ENTER to forge`
+      : s.current.length > 0
+        ? 'a word needs at least 3 letters'
+        : '';
 
-  const letters = el("div", "letters");
-  LETTERS.forEach((letter) => {
-    const key = el("button", "key", letter);
-    key.type = "button";
-    key.dataset.letter = letter;
-    key.addEventListener("click", () => handlers.onLetter(letter));
-    letters.append(key);
-  });
+  els.feedback.textContent = s.message.text;
+  els.feedback.className = `feedback ${s.message.kind}`;
 
-  const actions = el("div", "actions");
-  const eraseBtn = el("button", "action-btn", "⌫ Erase");
-  eraseBtn.type = "button";
-  eraseBtn.addEventListener("click", handlers.onErase);
-  const hintBtn = el("button", "action-btn", `💡 Hint (${state.hintsLeft} left, −20 pts)`);
-  hintBtn.type = "button";
-  hintBtn.disabled = state.hintsLeft <= 0;
-  hintBtn.addEventListener("click", handlers.onHint);
-  actions.append(eraseBtn, hintBtn);
+  els.hintBtn.disabled = s.score + s.totalScore < CONFIG.hintCost;
+  els.hintBtn.textContent = `💡 Quench — reveal a word (−${CONFIG.hintCost})`;
 
-  panel.append(parents, clue, tiles, hint, letters, actions);
-  screen.append(panel);
-  screen._tiles = tiles;
-  screen._hintBtn = hintBtn;
-}
+  els.foundCount.textContent = `${s.found.length} / ${hiddenCount(ingot.word)} words forged`;
+  els.foundList.innerHTML =
+    s.found.length === 0
+      ? '<li class="found-empty">Nothing forged yet — the ingot is waiting.</li>'
+      : s.found
+          .map(
+            (f) =>
+              `<li class="found-word${f.masterwork ? ' masterwork' : ''}"><span>${f.word}</span><b>+${f.points}</b></li>`,
+          )
+          .join('');
 
-// Refresh just the tiles after a keystroke (cheap, keeps the buttons alive).
-export function refreshTiles(screen, state) {
-  const tiles = screen._tiles;
-  if (!tiles) return;
-  const cur = state.current;
-  Array.from(tiles.children).forEach((tile, i) => {
-    const letter = cur.filled[i];
-    tile.textContent = letter ? letter.toUpperCase() : "";
-    tile.classList.toggle("filled", Boolean(letter) && i !== 0);
-    tile.classList.toggle("given", i === 0);
-  });
-  const hintBtn = screen._hintBtn;
-  if (hintBtn) {
-    hintBtn.disabled = state.hintsLeft <= 0;
-    hintBtn.textContent = `💡 Hint (${state.hintsLeft} left, −20 pts)`;
-  }
-}
-
-export function shakeTile(screen, state) {
-  const tiles = screen._tiles;
-  if (!tiles) return;
-  const pos = state.current.filled.findIndex((c) => c === null);
-  if (pos === -1) return;
-  const tile = tiles.children[pos];
-  tile.classList.remove("shake");
-  void tile.offsetWidth; // restart the animation
-  tile.classList.add("shake");
-}
-
-export function renderFeedback(screen, state, onNext) {
-  clear(screen);
-  const cur = state.current;
-  const blend = cur.blend;
-  const panel = el("div", "panel feedback");
-  if (cur.status === "solved") {
-    panel.append(el("h2", null, "Melded!"));
-    const word = el("div", "meld-word");
-    const aPart = el("span", "pa", blend.word.slice(0, blend.cut).toUpperCase());
-    const bPart = el("span", "pb", blend.word.slice(blend.cut).toUpperCase());
-    word.append(aPart, bPart);
-    const eq = el("div", "equation");
-    eq.innerHTML = `<b>${blend.a.toUpperCase()}</b> + <b>${blend.b.toUpperCase()}</b> = “${blend.def}”`;
-    const points = el("div", "points", `+${cur.points} points`);
-    const bd = cur.breakdown;
-    const breakdown = el("div", "breakdown");
-    breakdown.textContent =
-      `Base ${bd.base} · letters +${bd.letters} · time +${bd.time} · streak +${bd.streak}`;
-    panel.append(word, eq, points, breakdown);
+  els.soundBtn.textContent = s.muted ? '🔇 Sound off' : '🔊 Sound on';
+  if (s.banner) {
+    els.banner.textContent = s.banner;
+    els.banner.classList.add('show');
   } else {
-    panel.append(el("h2", null, "Time's up!"));
-    const missed = el("div", "missed", `The blend was ${blend.word.toUpperCase()}`);
-    const eq = el("div", "equation");
-    eq.innerHTML = `<b>${blend.a.toUpperCase()}</b> + <b>${blend.b.toUpperCase()}</b> = “${blend.def}”`;
-    panel.append(missed, eq);
+    els.banner.classList.remove('show');
   }
-  const nextLabel = state.index + 1 >= state.blends.length ? "See my score" : "Next blend →";
-  const btn = el("button", "big-btn", nextLabel);
-  btn.type = "button";
-  btn.addEventListener("click", onNext);
-  panel.append(btn);
-  screen.append(panel);
-  btn.focus();
 }
 
-export function renderEnd(screen, state, onRestart) {
-  clear(screen);
-  const solved = solvedCount(state);
-  const grade = gradeFor(solved);
-  const panel = el("div", "panel");
-  const title = el("h2", "end-title", solved >= 8 ? "Wordsmith!" : solved >= 5 ? "Nice melding!" : "Good effort!");
-  const gradeEl = el("div", "end-grade center", grade);
-  const scoreEl = el("div", "end-score", `${state.score} points · ${solved} of ${state.blends.length} blends solved`);
-  const stats = el("div", "stats");
-  const avg = solved > 0 ? Math.round(state.score / solved) : 0;
-  const statData = [
-    [String(solved), "blends solved"],
-    [String(state.bestStreak), "best streak"],
-    [String(state.hintsLeft), "hints left"],
-    [String(avg), "avg pts / solve"],
-  ];
-  statData.forEach(([v, k]) => {
-    const s = el("div", "stat");
-    s.append(el("div", "v", v), el("div", "k", k));
-    stats.append(s);
-  });
-  const list = el("div", "solved-list");
-  list.append(el("h3", null, "Your blends"));
-  const ul = el("ul");
-  state.blends.forEach((blend, i) => {
-    const res = state.results[i];
-    const li = el("li", res && res.solved ? "" : "missed");
-    const mark = res && res.solved ? "✓" : "✗";
-    li.innerHTML = `${mark} <span class="w">${blend.word.toUpperCase()}</span> = ${blend.a} + ${blend.b}`;
-    ul.append(li);
-  });
-  list.append(ul);
-  const btn = el("button", "big-btn", "Play again");
-  btn.type = "button";
-  btn.addEventListener("click", onRestart);
-  const wrap = el("div", "center");
-  wrap.append(btn);
-  panel.append(title, gradeEl, scoreEl, stats, list, wrap);
-  screen.append(panel);
-  btn.focus();
+export function renderRoundEnd(els, s) {
+  const ingot = INGOTS[s.roundIndex];
+  const roundScore = s.roundScores[s.roundIndex];
+  const best = s.bestWord;
+  els.roundTitle.textContent =
+    s.roundIndex === CONFIG.roundsPerGame - 1 ? 'The last ingot cools' : `Ingot ${s.roundIndex + 1} — ${ingot.word} — done`;
+  els.roundScore.textContent = `+${roundScore} this round · ${s.totalScore} total`;
+  els.roundWords.textContent = `You forged ${s.found.length} of ${hiddenCount(ingot.word)} hidden words.`;
+  els.roundBest.textContent = best ? `Best word: ${best.word} (+${best.points})` : 'No words forged this round.';
+  els.nextBtn.textContent =
+    s.roundIndex === CONFIG.roundsPerGame - 1 ? 'See your grade →' : `Next ingot: ${INGOTS[s.roundIndex + 1].word} →`;
 }
 
-export function updateHud(state) {
-  const hud = document.getElementById("hud");
-  if (!hud) return;
-  document.getElementById("hud-score").textContent = String(state.score);
-  document.getElementById("hud-streak").textContent = String(state.streak);
-  document.getElementById("hud-round").textContent = `${Math.min(state.index + 1, state.blends.length)}/${state.blends.length}`;
-  document.getElementById("hud-hints").textContent = String(state.hintsLeft);
+export function renderGameEnd(els, s) {
+  const grade = CONFIG.grades.find((g) => s.totalScore >= g.min);
+  els.roundBadge.textContent = 'GAME OVER';
+  els.finalGrade.textContent = grade.grade;
+  els.finalTitle.textContent = grade.title;
+  els.finalScore.textContent = `${s.totalScore} points`;
+  const masterworks = s.allFound.filter((f) => f.masterwork).length;
+  els.finalStats.innerHTML = [
+    `<li><span>Words forged</span><b>${s.allFound.length} / 140</b></li>`,
+    `<li><span>Best word</span><b>${s.bestWord ? `${s.bestWord.word} (+${s.bestWord.points})` : '—'}</b></li>`,
+    `<li><span>Masterworks</span><b>${masterworks} / 3 ingots</b></li>`,
+    `<li><span>Longest heat streak</span><b>${s.bestCombo} in a row</b></li>`,
+  ].join('');
 }
 
-export function updateTimer(state) {
-  const wrap = document.getElementById("timer-wrap");
-  const bar = document.getElementById("timer-bar");
-  const text = document.getElementById("timer-text");
-  if (!wrap || !state.current) return;
-  const left = Math.max(0, state.current.secondsLeft);
-  const pct = (left / SECONDS_PER_BLEND) * 100;
-  bar.style.width = `${pct}%`;
-  bar.classList.toggle("low", left <= 10);
-  text.textContent = state.current.status === "playing" ? `${Math.ceil(left)}s` : "—";
+// Show exactly one screen; the help overlay floats above whichever is open.
+export function showScreen(els, screen) {
+  els.start.hidden = screen !== 'start';
+  els.play.hidden = screen !== 'play';
+  els.roundEnd.hidden = screen !== 'roundEnd';
+  els.gameEnd.hidden = screen !== 'gameEnd';
 }
 
-export function showHud(show) {
-  document.getElementById("hud").hidden = !show;
-  document.getElementById("timer-wrap").hidden = !show;
-}
-
-export function showTimer(show) {
-  document.getElementById("timer-wrap").hidden = !show;
+export function showHelp(els, open) {
+  els.help.hidden = !open;
 }

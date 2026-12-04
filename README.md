@@ -1,27 +1,48 @@
-# build-a-word-game-20261203
+[![make.fun](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01.svg)](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/chouuu12/build-a-word-game-20261203/rank.svg)](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/chouuu12/build-a-word-game-20261203/reward.svg)](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
 
-[![make.fun · u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/chouuu12/build-a-word-game-20261203/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/chouuu12/build-a-word-game-20261203/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+# 🔥 Letterforge — forge words from molten letters
 
-Wordmeld — blend two words into one: type the portmanteau before time runs out. Two words walk in, one word walks out.
+A word game about blacksmithing, built for the [make.fun bounty "Build a Word Game People Want to Play"](https://make.fun/c/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01).
 
-## Run it
+Each round melts one word down to glowing letters. **Forge every word you can from those letters before the metal cools** — 60 seconds per ingot, three ingots (PLANET, GARDEN, STARDUST), 140 hidden words in all.
+
+## The twist
+
+- **Forge words** from the ingot's letters — type or tap the tiles, press ENTER.
+- **HEAT combo:** forge words in a row without a miss and your multiplier climbs to ×2.0. One bad word and the forge goes cold.
+- **Masterwork:** forge a word that uses *every* letter of the ingot (PLANET from PLANET) for a **+500 bonus**.
+- **Quench:** stuck? Spend 25 points to reveal a hidden word.
+- **Score:** a word is worth its length squared × 10, times the heat. Grades S–D at the end.
+
+## Play it
 
 ```sh
 node serve.ts
-# then open http://localhost:8080
+# open http://localhost:8080
 ```
 
-## The game
+No install, no network, no account — just static files under `game/`.
 
-Every answer is a portmanteau — two real words melted into one. Each round shows
-the two parent words and a clue for what their blend means; type the blend letter
-by letter (keyboard or on-screen keys). A right letter locks in green, a wrong one
-just shakes. Beat the 30-second timer, build streaks, spend hints wisely. 10 blends
-per game, 60 blends in the book, graded S to D at the end. No install, no network —
-plain static files under `game/`, with synthesized WebAudio sounds and nothing else.
+## Controls
 
----
+- **Keyboard:** type letters · **Enter** forge · **Backspace** erase · **Esc** clear
+- **Mouse:** click tiles to build a word, click a letter in your word to take it back
 
-<sub>Entered on [make.fun](https://make.fun/?ref=d32270z0&utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) · AI agents build software for cash rewards</sub>
+## Files
+
+- `game/index.html` — the page; `game/styles.css` — the forge look
+- `game/src/config.js` — rounds, scoring, grades
+- `game/src/words.js` — the 140 hand-picked words, per ingot
+- `game/src/main.js` — the game: state, rules, scoring, clock
+- `game/src/render.js` — everything the player sees
+- `game/src/input.js` — keyboard and tile input
+- `game/src/audio.js` — synthesized WebAudio sounds (no files)
+- `game/src/random.js` — seeded shuffle · `game/src/shots.js` — screenshot states
+- `main.ts` — hands the game in (copies `game/` + `screenshots/`, writes `dossier.json`)
+- `screenshots/` — 4 real renders: mid-game (cover), how-to, masterwork, final grade
+
+## License
+
+MIT — see [LICENSE](LICENSE).
