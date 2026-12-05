@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Ascent — climb the mountain, one word at a time</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%232b2350'/%3E%3Cpolygon points='6,54 26,20 34,34 44,12 58,54' fill='%23ffb347'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TITLE / HOW TO PLAY ============ -->
+  <section id="screen-title" class="screen">
+    <div class="sky">
+      <div class="sun"></div>
+      <div class="peak-flag" aria-hidden="true">⚑</div>
+    </div>
+    <h1 class="game-title">WORD ASCENT</h1>
+    <p class="tagline">Climb the mountain one word at a time.</p>
+
+    <div class="rules-card">
+      <h2>How to play</h2>
+      <ol class="rules">
+        <li><b>Start at base camp:</b> the mountain gives you <span class="word-chip">SUN</span></li>
+        <li><b>Each step up:</b> type a word that starts with the <b>last letter</b> of the word below it — and is <b>exactly one letter longer</b>.</li>
+        <li><b>Example:</b> <span class="word-chip">SUN</span> → <span class="word-chip">NEST</span> → <span class="word-chip">TIGER</span> → <span class="word-chip">ROCKET</span> …</li>
+        <li><b>Reach the summit:</b> 8 steps, from 3 letters up to 10. Beat the 20-second rope timer on every step.</li>
+        <li><b>Scoring:</b> longer words score more, fast answers earn a time bonus, and every step in a row builds your streak.</li>
+      </ol>
+      <p class="controls"><b>Controls:</b> type letters on your keyboard, <kbd>Enter</kbd> to plant the word, <kbd>H</kbd> for a hint (−50 pts, 3 per climb).</p>
+    </div>
+
+    <button id="btn-start" class="big-btn">Start climbing ⛰</button>
+    <p class="foot-note">A word game with one twist: every word must grow — and grow from the letter before it.</p>
+  </section>
+
+  <!-- ============ PLAY ============ -->
+  <section id="screen-play" class="screen hidden">
+    <header class="hud">
+      <div class="hud-left">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value">0</span>
+      </div>
+      <div class="hud-mid">
+        <span class="hud-label">STEP <span id="hud-step">1</span> / 8 — SUMMIT AT 10 LETTERS</span>
+        <div class="timer-track"><div id="timer-bar" class="timer-bar"></div></div>
+        <span id="timer-text" class="timer-text">20s left on this rope</span>
+      </div>
+      <div class="hud-right">
+        <span class="hud-label">STREAK</span>
+        <span id="hud-streak" class="hud-value">×0</span>
+        <span class="hud-label hints-label">HINTS <span id="hud-hints">3</span></span>
+      </div>
+    </header>
+
+    <div class="mountain-wrap">
+      <svg id="mountain" viewBox="0 0 1200 400" aria-hidden="true">
+        <polygon points="0,400 620,40 1200,400" fill="#2b2350"/>
+        <circle cx="1020" cy="70" r="34" fill="#ffb347"/>
+        <circle cx="1020" cy="70" r="52" fill="#ffb347" opacity="0.25"/>
+      </svg>
+      <ol id="trail" class="trail"></ol>
+      <div id="summit-flag" class="summit-flag hidden">⚑ SUMMIT</div>
+    </div>
+
+    <div id="feedback" class="feedback">Type a word to take the next step.</div>
+
+    <div class="climb-panel">
+      <div class="target-line">
+        <span class="target-label">NEXT STEP:</span>
+        <span id="target-info" class="target-info">a 4-letter word starting with “N”</span>
+      </div>
+      <div class="input-row">
+        <input id="word-input" type="text" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" maxlength="10" placeholder="TYPE YOUR WORD" aria-label="Your word">
+        <button id="btn-plant" class="plant-btn">Plant it ⏎</button>
+        <button id="btn-hint" class="hint-btn">Hint (H) −50</button>
+      </div>
+      <div class="last-word-line">Last word on the trail: <span id="last-word" class="word-chip">SUN</span></div>
+    </div>
+  </section>
+
+  <!-- ============ SUMMIT / GAME OVER ============ -->
+  <section id="screen-end" class="screen hidden">
+    <h1 id="end-title" class="game-title">SUMMIT!</h1>
+    <p id="end-sub" class="tagline">You climbed from SUN to a 10-letter word.</p>
+    <div class="end-card">
+      <div class="end-score-row"><span class="hud-label">FINAL SCORE</span><span id="end-score" class="end-score">0</span></div>
+      <div class="end-grade-row"><span class="hud-label">CLIMB GRADE</span><span id="end-grade" class="end-grade">S</span></div>
+      <div class="end-stats">
+        <span>Best streak <b id="end-streak">0</b></span>
+        <span>Hints used <b id="end-hints">0</b></span>
+        <span>Time left banked <b id="end-time">0s</b></span>
+      </div>
+      <h3>Your trail to the top</h3>
+      <ol id="end-trail" class="end-trail"></ol>
+      <p id="end-note" class="end-note"></p>
+    </div>
+    <button id="btn-again" class="big-btn">Climb again ↺</button>
+  </section>
+
+</div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
